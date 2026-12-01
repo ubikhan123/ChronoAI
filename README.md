@@ -57,14 +57,6 @@ See [SETUP.md](SETUP.md) for node-by-node instructions and [SECURITY.md](SECURIT
 
 The LLM is prompted to select 10–15 headlines, group them by topic, prefix each with its year, and optionally describe notable trends. The original prompt requests Markdown links, but the current extraction configuration does not explicitly collect link targets; verify the digest before relying on links.
 
-## Project status and limitations
-
-- The maintainer reported that the configured workflow runs successfully. This sanitized export was structurally checked but has not been independently executed against live services.
-- The original date logic always selects February 19 for the 2007 entry when included. It may also shift dates in some timezones and roll over invalid leap-day dates.
-- The HTML extraction depends on the Hacker News page structure. Article URLs are not explicitly extracted as `href` attributes.
-- Markdown output may need plain-text delivery or Markdown-to-HTML conversion for consistent email formatting.
-- This is a deterministic AI-powered automation using a Basic LLM Chain, not an autonomous tool-calling agent.
-
 ## Future improvements
 
 - Correct historical date generation, including timezone and leap-day handling.
@@ -73,14 +65,5 @@ The LLM is prompted to select 10–15 headlines, group them by topic, prefix eac
 - Add HTML email formatting, digest archives and configurable preferences.
 - Explore tool-enabled research as a separate extension.
 
-## Credits and attribution
-
-ChronoAI is a customized learning project based on a teacher-provided **Hacker News Throwback Machine** workflow. The maintainer adapted the model integration from Gemini to OpenAI, replaced Telegram delivery with Gmail, configured and tested the workflow, and prepared documentation for reproducibility.
-
-News headlines originate from [Hacker News](https://news.ycombinator.com/). This project is not affiliated with Hacker News or Y Combinator.
-
-**Publication note:** Confirm that the teacher or original rights holder permits redistribution of the workflow before making this repository public. No license for the original workflow was supplied, so this package does not assign a license to third-party material.
-
-## Maintainer
 
 Ubaid Ullah Azam — Artificial Intelligence student
