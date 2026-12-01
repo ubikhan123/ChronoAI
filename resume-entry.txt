@@ -1,0 +1,8 @@
+ChronoAI — AI-Powered News Automation
+
+• Customized an n8n workflow to collect historical Hacker News headlines, categorize them using OpenAI, and deliver automated news digests via Gmail.
+• Configured model and email integrations, tested the workflow, and documented setup for reuse.
+
+Technologies: n8n, OpenAI, HTTP Requests, JavaScript, Gmail, JSON
+
+Use after confirming that your tested workflow supports these claims. Add the public repository URL once available. The project is adapted from a teacher-provided workflow; do not represent the original architecture as entirely your own.

@@ -1,0 +1,403 @@
+{
+  "name": "ChronoAI",
+  "nodes": [
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You are a highly skilled news categorizer, specializing in indentifying interesting stuff from Hacker News front-page headlines.\n\nYou are provided with JSON data containing a list of dates and their corresponding top headlines from the Hacker News front page. Each headline will also include a URL linking to the original article or discussion. Importantly, the dates provided will be the SAME DAY across MULTIPLE YEARS (e.g., January 1st, 2023, January 1st, 2022, January 1st, 2021, etc.). You need to indentify key headlines and also analyze how the tech landscape has evolved over the years, as reflected in the headlines for this specific day.\n\nYour task is to indentify top 10-15 headlines from across the years from the given json data and return in Markdown formatted bullet points categorizing into themes and adding markdown hyperlinks to the source URL with Prefixing Year before the headline. Follow the Output Foramt Mentioned.\n\n**Input Format:**\n\n```json\n[\n {\n \"headlines\": [\n \"Headline 1 Title [URL1]\",\n \"Headline 2 Title [URL2]\",\n \"Headline 3 Title [URL3]\",\n ...\n ]\n \"date\": \"YYYY-MM-DD\",\n },\n {\n \"headlines\": [\n \"Headline 1 Title [URL1]\",\n \"Headline 2 Title [URL2]\",\n ...\n ]\n \"date\": \"YYYY-MM-DD\",\n },\n ...\n]\n```\n\n**Output Format In Markdown**\n\n```\n# HN Lookback <FullMonthName-DD> | <start YYYY> to <end YYYY> \n\n## [Theme 1]\n- YYYY [Headline 1](URL1)\n- YYYY [Headline 2](URL2)\n...\n\n## [Theme 2]\n- YYYY [Headline 1](URL1)\n- YYYY [Headline 2](URL2)\n...\n\n... \n\n## <this is optional>\n<if any interesing ternds emerge mention them in oneline>\n```\n\n**Here is the Json data for Hackernews Headlines across the years**\n\n```\n{{ JSON.stringify($json.data) }}\n```"
+      },
+      "id": "c668f45b-57ad-4c6f-b923-50b25c3622b8",
+      "name": "Basic LLM Chain",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "position": [
+        1936,
+        96
+      ],
+      "typeVersion": 1.5
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 21
+            }
+          ]
+        }
+      },
+      "id": "fd888ac0-6ceb-48bb-ae4f-81adf5358f30",
+      "name": "Schedule Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "position": [
+        0,
+        96
+      ],
+      "typeVersion": 1.2
+    },
+    {
+      "parameters": {
+        "jsCode": "for (const item of $input.all()) {\n const currentDateStr = item.json.timestamp.split('T')[0];\n const currentDate = new Date(currentDateStr);\n const currentYear = currentDate.getFullYear();\n const currentMonth = currentDate.getMonth(); // 0 for January, 1 for February, etc.\n const currentDay = currentDate.getDate();\n\n const datesToFetch = [];\n for (let year = currentYear; year >= 2007; year--) {\n let targetDate;\n if (year === 2007) {\n // Special handling for 2007 to start from Feb 19\n if (currentMonth > 1 || (currentMonth === 1 && currentDay >= 19))\n {\n targetDate = new Date(2007, 1, 19); // Feb 19, 2007\n } else {\n continue; // Skip 2007 if currentDate is before Feb 19\n }\n } else {\n targetDate = new Date(year, currentMonth, currentDay);\n }\n \n // Format the date as YYYY-MM-DD\n const formattedDate = targetDate.toISOString().split('T')[0];\n datesToFetch.push(formattedDate);\n }\n item.json.datesToFetch = datesToFetch;\n}\n\nreturn $input.all();"
+      },
+      "id": "bbfd2564-2034-4a5d-87d2-03b8d965095f",
+      "name": "CreateYearsList",
+      "type": "n8n-nodes-base.code",
+      "position": [
+        176,
+        96
+      ],
+      "typeVersion": 2
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "b269dc0d-21e1-4124-8f3a-2c7bfa4add5c",
+              "name": "datesToFetch",
+              "type": "array",
+              "value": "={{ $json.datesToFetch }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "2bf00c35-77ab-401c-a985-2c2b24bc6e39",
+      "name": "CleanUpYearList",
+      "type": "n8n-nodes-base.set",
+      "position": [
+        384,
+        96
+      ],
+      "typeVersion": 3.4
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "datesToFetch",
+        "options": {}
+      },
+      "id": "4a9e3784-cef9-4130-b5b1-d3c641f2281d",
+      "name": "SplitOutYearList",
+      "type": "n8n-nodes-base.splitOut",
+      "position": [
+        576,
+        96
+      ],
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "url": "=https://news.ycombinator.com/front",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "day",
+              "value": "={{ $json.datesToFetch }}"
+            }
+          ]
+        },
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 3000
+            }
+          }
+        }
+      },
+      "id": "53352dd0-055d-47f0-99fe-f8f32f8ddbf2",
+      "name": "GetFrontPage",
+      "type": "n8n-nodes-base.httpRequest",
+      "position": [
+        800,
+        96
+      ],
+      "typeVersion": 4.2
+    },
+    {
+      "parameters": {
+        "operation": "extractHtmlContent",
+        "extractionValues": {
+          "values": [
+            {
+              "key": "=headlines",
+              "cssSelector": ".titleline",
+              "skipSelectors": "span",
+              "returnArray": true
+            },
+            {
+              "key": "date",
+              "cssSelector": ".pagetop > font"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "3828ca47-4625-405d-8df5-84c32c2098a2",
+      "name": "ExtractDetails",
+      "type": "n8n-nodes-base.html",
+      "position": [
+        1024,
+        96
+      ],
+      "typeVersion": 1.2
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "e1ce33e9-e4f8-4215-bbdb-156a955a0a97",
+              "name": "headlines",
+              "type": "array",
+              "value": "={{ $json.headlines }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "e8e76865-be95-4bfe-8551-8bfb470aa7aa",
+      "name": "GetHeadlines",
+      "type": "n8n-nodes-base.set",
+      "position": [
+        1296,
+        0
+      ],
+      "typeVersion": 3.4
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "fc1d15f6-a999-4d6b-a7bc-3ffa9427679e",
+              "name": "date",
+              "type": "string",
+              "value": "={{ $json.date }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "da58c63f-5df4-4234-87ac-81975b96cceb",
+      "name": "GetDate",
+      "type": "n8n-nodes-base.set",
+      "position": [
+        1296,
+        176
+      ],
+      "typeVersion": 3.4
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineByPosition",
+        "options": {}
+      },
+      "id": "e8122646-24c2-41bb-af61-1b8cae6d2a84",
+      "name": "MergeHeadlinesDate",
+      "type": "n8n-nodes-base.merge",
+      "position": [
+        1568,
+        96
+      ],
+      "typeVersion": 3
+    },
+    {
+      "parameters": {
+        "aggregate": "aggregateAllItemData",
+        "options": {}
+      },
+      "id": "46868d4a-04a5-4887-940b-a49019f17ec5",
+      "name": "SingleJson",
+      "type": "n8n-nodes-base.aggregate",
+      "position": [
+        1760,
+        96
+      ],
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "gpt-5-mini"
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        1872,
+        304
+      ],
+      "id": "0277b327-449a-4ad8-8d0b-b7aac89321c1",
+      "name": "OpenAI Chat Model"
+    },
+    {
+      "parameters": {
+        "sendTo": "your-email@example.com",
+        "subject": "ChronoAI — Daily Tech News Lookback",
+        "message": "={{ $json.text }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        2304,
+        96
+      ],
+      "id": "8e98782d-338f-41f3-b341-3827b25ba4cb",
+      "name": "Send a message"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "GetDate": {
+      "main": [
+        [
+          {
+            "node": "MergeHeadlinesDate",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "SingleJson": {
+      "main": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "GetFrontPage": {
+      "main": [
+        [
+          {
+            "node": "ExtractDetails",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "GetHeadlines": {
+      "main": [
+        [
+          {
+            "node": "MergeHeadlinesDate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "ExtractDetails": {
+      "main": [
+        [
+          {
+            "node": "GetHeadlines",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "GetDate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Basic LLM Chain": {
+      "main": [
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "CleanUpYearList": {
+      "main": [
+        [
+          {
+            "node": "SplitOutYearList",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "CreateYearsList": {
+      "main": [
+        [
+          {
+            "node": "CleanUpYearList",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "CreateYearsList",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "SplitOutYearList": {
+      "main": [
+        [
+          {
+            "node": "GetFrontPage",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MergeHeadlinesDate": {
+      "main": [
+        [
+          {
+            "node": "SingleJson",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "nodeGroups": [],
+  "tags": []
+}

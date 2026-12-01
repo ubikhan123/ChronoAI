@@ -1,0 +1,23 @@
+# Local credentials and environment files
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+credentials.json
+credentials-*.json
+client_secret*.json
+token.json
+
+# Local n8n data and logs
+.n8n/
+n8n_data/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.log
+
+# OS/editor files
+.DS_Store
+.vscode/
+.idea/
